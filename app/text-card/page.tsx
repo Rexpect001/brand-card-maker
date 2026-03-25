@@ -18,7 +18,7 @@ const BACKGROUNDS: { label: string; bg: string; text: string }[] = [
 
 const DEFAULT: TextCardData = {
   text: '',
-  displayName: 'Johnson Labino J',
+  displayName: 'Johnson Alabi',
   handle: '@sir_rexpect',
   background: '#0A0A0A',
   textColor: '#FFFFFF',
@@ -160,7 +160,7 @@ export default function TextCardPage() {
               style={inputStyle}
               value={data.displayName}
               onChange={(e) => update({ displayName: e.target.value })}
-              placeholder="Johnson Labino J"
+              placeholder="Johnson Alabi"
               onFocus={(e) => (e.target.style.borderColor = '#C9A84C')}
               onBlur={(e) => (e.target.style.borderColor = '#2e2e2e')}
             />

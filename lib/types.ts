@@ -45,7 +45,7 @@ export const THEME_LABELS: Record<Theme, string> = {
 }
 
 export const DEFAULT_CARD: CardData = {
-  displayName: 'Johnson Labino J',
+  displayName: 'Johnson Alabi',
   handle: '@sir_rexpect',
   headline: 'How I model steel like a PhD',
   photo: null,
