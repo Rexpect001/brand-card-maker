@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState, useCallback } from 'react'
+import Link from 'next/link'
 import { BrandCard } from '@/components/BrandCard'
 import { EditorPanel } from '@/components/editor/EditorPanel'
 import { Toast } from '@/components/Toast'
@@ -36,7 +37,7 @@ export default function Home() {
           justifyContent: 'space-between',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
           <span
             style={{
               fontFamily: '"Bebas Neue", cursive',
@@ -47,6 +48,26 @@ export default function Home() {
           >
             Brand Card Maker
           </span>
+
+          {/* Page nav */}
+          <nav style={{ display: 'flex', gap: 4 }}>
+            <span style={{
+              fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: 12,
+              color: '#C9A84C', padding: '6px 12px', borderRadius: 6,
+              letterSpacing: '0.06em', textTransform: 'uppercase',
+              backgroundColor: 'rgba(201,168,76,0.08)',
+            }}>
+              Brand Cards
+            </span>
+            <Link href="/text-card" style={{
+              fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: 12,
+              color: '#444', textDecoration: 'none', padding: '6px 12px',
+              borderRadius: 6, letterSpacing: '0.06em', textTransform: 'uppercase',
+            }}>
+              Text Cards
+            </Link>
+          </nav>
+
           <span
             style={{
               fontFamily: 'DM Sans, sans-serif',
