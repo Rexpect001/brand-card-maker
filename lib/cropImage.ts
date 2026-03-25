@@ -1,8 +1,17 @@
 import type { AspectRatio } from './types'
 
 /**
- * Center-crops an uploaded File to the target aspect ratio
- * and returns a data URL (JPEG, 0.95 quality, max 1200px wide).
+ * Parses "W:H" strings like "4:5", "16:9", "1.91:1", "9:16"
+ * and returns the numeric ratio (width / height).
+ */
+function parseRatio(ratio: AspectRatio): number {
+  const [w, h] = ratio.split(':').map(parseFloat)
+  return w / h
+}
+
+/**
+ * Center-crops an uploaded File to the target aspect ratio without any
+ * stretching or distortion. Returns a JPEG data URL (quality 0.95, max 1600px wide).
  */
 export async function cropImageToRatio(
   file: File,
@@ -13,28 +22,30 @@ export async function cropImageToRatio(
     const objectUrl = URL.createObjectURL(file)
 
     img.onload = () => {
-      const [rw, rh] = ratio === '4:5' ? [4, 5] : [1, 1]
-      const targetRatio = rw / rh
+      const targetRatio = parseRatio(ratio)
       const srcRatio = img.width / img.height
 
       let sx: number, sy: number, sw: number, sh: number
 
       if (srcRatio > targetRatio) {
-        // Wider than target — crop left/right
+        // Source is wider than target — crop left and right equally
         sh = img.height
         sw = sh * targetRatio
         sx = (img.width - sw) / 2
         sy = 0
       } else {
-        // Taller than target — crop top/bottom
+        // Source is taller than target — crop top and bottom equally
         sw = img.width
         sh = sw / targetRatio
         sx = 0
         sy = (img.height - sh) / 2
       }
 
-      const outputWidth = Math.min(sw, 1200)
-      const outputHeight = Math.round(outputWidth / targetRatio)
+      // Output at native crop size, capped at 1600px on the longer side
+      const maxPx = 1600
+      const scale = Math.min(1, maxPx / Math.max(sw, sh))
+      const outputWidth = Math.round(sw * scale)
+      const outputHeight = Math.round(sh * scale)
 
       const canvas = document.createElement('canvas')
       canvas.width = outputWidth

@@ -1,7 +1,7 @@
 'use client'
 
 import { RefObject } from 'react'
-import { CardData, THEME_COLORS, THEME_LABELS, Template, Theme, AspectRatio } from '@/lib/types'
+import { CardData, THEME_COLORS, THEME_LABELS, PLATFORM_PRESETS, Template, Theme } from '@/lib/types'
 import { PhotoUpload } from './PhotoUpload'
 import { ExportButtons } from '@/components/ExportButtons'
 
@@ -38,20 +38,16 @@ const labelStyle: React.CSSProperties = {
 }
 
 const TEMPLATES: { id: Template; label: string; desc: string }[] = [
-  { id: 'A', label: 'Tweet', desc: 'Dark overlay' },
-  { id: 'B', label: 'Minimal', desc: 'Clean white' },
-  { id: 'C', label: 'Split', desc: 'Bold half' },
-  { id: 'D', label: 'Cover', desc: 'Magazine' },
-  { id: 'E', label: 'Luxury', desc: 'Dark gold' },
-  { id: 'F', label: 'Block', desc: 'Color pop' },
+  { id: 'A', label: 'Tweet',   desc: 'Dark overlay' },
+  { id: 'B', label: 'Minimal', desc: 'Clean white'  },
+  { id: 'C', label: 'Split',   desc: 'Bold half'    },
+  { id: 'D', label: 'Cover',   desc: 'Magazine'     },
+  { id: 'E', label: 'Luxury',  desc: 'Dark gold'    },
+  { id: 'F', label: 'Block',   desc: 'Color pop'    },
+  { id: 'G', label: 'Poster',  desc: 'Gradient'     },
 ]
 
 const THEMES = Object.entries(THEME_COLORS) as [Theme, string][]
-
-const ASPECT_RATIOS: { id: AspectRatio; label: string }[] = [
-  { id: '4:5', label: '4 : 5' },
-  { id: '1:1', label: '1 : 1' },
-]
 
 export function EditorPanel({ data, onChange, cardRef, onToast }: Props) {
   return (
@@ -163,30 +159,31 @@ export function EditorPanel({ data, onChange, cardRef, onToast }: Props) {
         </div>
       </Field>
 
-      {/* Crop ratio */}
-      <Field label="Photo Crop">
-        <div style={{ display: 'flex', gap: 8 }}>
-          {ASPECT_RATIOS.map(({ id, label }) => {
-            const active = data.aspectRatio === id
+      {/* Platform crop presets */}
+      <Field label="Platform / Crop">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7 }}>
+          {PLATFORM_PRESETS.map(({ label, sub, ratio }) => {
+            const active = data.aspectRatio === ratio
             return (
               <button
-                key={id}
-                onClick={() => onChange({ aspectRatio: id })}
+                key={ratio}
+                onClick={() => onChange({ aspectRatio: ratio })}
                 style={{
-                  padding: '8px 18px',
-                  borderRadius: 6,
+                  padding: '9px 4px',
+                  borderRadius: 7,
                   border: active ? '2px solid #C9A84C' : '2px solid #222',
                   backgroundColor: active ? 'rgba(201,168,76,0.08)' : '#141414',
-                  color: active ? '#C9A84C' : '#555',
-                  fontFamily: 'Syne, sans-serif',
-                  fontWeight: 700,
-                  fontSize: 12,
-                  letterSpacing: '0.06em',
                   cursor: 'pointer',
                   transition: 'all 0.15s',
+                  textAlign: 'center',
                 }}
               >
-                {label}
+                <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: 11, color: active ? '#C9A84C' : '#777', marginBottom: 2 }}>
+                  {label}
+                </div>
+                <div style={{ fontFamily: 'DM Sans, sans-serif', fontSize: 9, color: '#3a3a3a', letterSpacing: '0.04em' }}>
+                  {sub}
+                </div>
               </button>
             )
           })}
