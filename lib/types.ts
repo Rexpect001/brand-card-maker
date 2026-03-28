@@ -1,5 +1,5 @@
 export type Template = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G'
-export type Theme = 'gold' | 'cobalt' | 'crimson' | 'emerald' | 'electric' | 'arctic'
+export type Theme = 'gold' | 'cobalt' | 'crimson' | 'emerald' | 'electric' | 'arctic' | 'onyx'
 export type AspectRatio = '4:5' | '1:1' | '16:9' | '9:16' | '1.91:1'
 
 export interface CardData {
@@ -33,6 +33,7 @@ export const THEME_COLORS: Record<Theme, string> = {
   emerald: '#059669',
   electric: '#7C3AED',
   arctic: '#E8E8E8',
+  onyx: '#0A0A0A',
 }
 
 export const THEME_LABELS: Record<Theme, string> = {
@@ -42,6 +43,7 @@ export const THEME_LABELS: Record<Theme, string> = {
   emerald: 'Emerald',
   electric: 'Electric',
   arctic: 'Arctic',
+  onyx: 'Onyx',
 }
 
 export const DEFAULT_CARD: CardData = {
