@@ -6,7 +6,8 @@ export interface CardData {
   displayName: string
   handle: string
   headline: string
-  photo: string | null
+  photo: string | null         // cropped to current aspectRatio
+  originalPhoto: string | null // full uncropped source, for re-crop on ratio change
   template: Template
   theme: Theme
   aspectRatio: AspectRatio
@@ -51,6 +52,7 @@ export const DEFAULT_CARD: CardData = {
   handle: '@sir_rexpect',
   headline: 'How I model steel like a PhD',
   photo: null,
+  originalPhoto: null,
   template: 'A',
   theme: 'gold',
   aspectRatio: '4:5',

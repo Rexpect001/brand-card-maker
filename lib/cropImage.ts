@@ -65,3 +65,49 @@ export async function cropImageToRatio(
     img.src = objectUrl
   })
 }
+
+/**
+ * Re-crops an already-loaded data URL to a new aspect ratio.
+ * Used when the user switches platform presets after uploading.
+ */
+export async function cropDataUrlToRatio(
+  dataUrl: string,
+  ratio: AspectRatio
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+
+    img.onload = () => {
+      const targetRatio = parseRatio(ratio)
+      const srcRatio = img.width / img.height
+
+      let sx: number, sy: number, sw: number, sh: number
+
+      if (srcRatio > targetRatio) {
+        sh = img.height
+        sw = sh * targetRatio
+        sx = (img.width - sw) / 2
+        sy = 0
+      } else {
+        sw = img.width
+        sh = sw / targetRatio
+        sx = 0
+        sy = (img.height - sh) / 2
+      }
+
+      const maxPx = 1600
+      const scale = Math.min(1, maxPx / Math.max(sw, sh))
+      const outputWidth = Math.round(sw * scale)
+      const outputHeight = Math.round(sh * scale)
+
+      const canvas = document.createElement('canvas')
+      canvas.width = outputWidth
+      canvas.height = outputHeight
+      canvas.getContext('2d')!.drawImage(img, sx, sy, sw, sh, 0, 0, outputWidth, outputHeight)
+      resolve(canvas.toDataURL('image/jpeg', 0.95))
+    }
+
+    img.onerror = () => reject(new Error('Failed to re-crop image'))
+    img.src = dataUrl
+  })
+}

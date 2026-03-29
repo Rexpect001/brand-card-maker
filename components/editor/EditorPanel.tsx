@@ -51,13 +51,13 @@ const THEMES = Object.entries(THEME_COLORS) as [Theme, string][]
 
 export function EditorPanel({ data, onChange, cardRef, onToast }: Props) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 22, maxHeight: 'calc(100vh - 120px)', overflowY: 'auto', paddingRight: 4 }}>
 
       {/* Photo upload */}
       <PhotoUpload
         photo={data.photo}
         aspectRatio={data.aspectRatio}
-        onPhotoChange={(photo) => onChange({ photo })}
+        onPhotoChange={(photo, originalPhoto) => onChange({ photo, originalPhoto })}
       />
 
       {/* Display Name */}
@@ -66,7 +66,7 @@ export function EditorPanel({ data, onChange, cardRef, onToast }: Props) {
           style={inputStyle}
           value={data.displayName}
           onChange={(e) => onChange({ displayName: e.target.value })}
-          placeholder="Jay Alabi"
+          placeholder="Johnson Alabi"
           onFocus={(e) => (e.target.style.borderColor = '#C9A84C')}
           onBlur={(e) => (e.target.style.borderColor = '#2e2e2e')}
         />
@@ -142,8 +142,9 @@ export function EditorPanel({ data, onChange, cardRef, onToast }: Props) {
                   height: 30,
                   borderRadius: '50%',
                   backgroundColor: hex,
-                  border: active ? '2.5px solid #fff' : '2.5px solid transparent',
-                  outline: active ? `2px solid ${hex}` : '2px solid transparent',
+                  // Onyx (#0A0A0A) needs a visible border even when inactive
+                  border: active ? '2.5px solid #fff' : id === 'onyx' ? '2.5px solid #555' : '2.5px solid transparent',
+                  outline: active ? `2px solid ${id === 'onyx' ? '#888' : hex}` : '2px solid transparent',
                   outlineOffset: 2,
                   cursor: 'pointer',
                   transition: 'all 0.15s',

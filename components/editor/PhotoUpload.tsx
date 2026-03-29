@@ -4,10 +4,19 @@ import { useRef, useState, DragEvent, ChangeEvent } from 'react'
 import { cropImageToRatio } from '@/lib/cropImage'
 import type { AspectRatio } from '@/lib/types'
 
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = (e) => resolve(e.target?.result as string)
+    reader.onerror = reject
+    reader.readAsDataURL(file)
+  })
+}
+
 interface Props {
   photo: string | null
   aspectRatio: AspectRatio
-  onPhotoChange: (dataUrl: string) => void
+  onPhotoChange: (cropped: string, original: string) => void
 }
 
 export function PhotoUpload({ photo, aspectRatio, onPhotoChange }: Props) {
@@ -19,8 +28,11 @@ export function PhotoUpload({ photo, aspectRatio, onPhotoChange }: Props) {
     if (!file.type.startsWith('image/')) return
     setProcessing(true)
     try {
-      const cropped = await cropImageToRatio(file, aspectRatio)
-      onPhotoChange(cropped)
+      const [cropped, original] = await Promise.all([
+        cropImageToRatio(file, aspectRatio),
+        fileToDataUrl(file),
+      ])
+      onPhotoChange(cropped, original)
     } catch (e) {
       console.error('Failed to process image', e)
     } finally {

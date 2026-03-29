@@ -1,11 +1,12 @@
 'use client'
 
-import { useRef, useState, useCallback } from 'react'
+import { useRef, useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import { BrandCard } from '@/components/BrandCard'
 import { EditorPanel } from '@/components/editor/EditorPanel'
 import { Toast } from '@/components/Toast'
 import { DEFAULT_CARD, CardData } from '@/lib/types'
+import { cropDataUrlToRatio } from '@/lib/cropImage'
 
 export default function Home() {
   const [data, setData] = useState<CardData>(DEFAULT_CARD)
@@ -15,6 +16,15 @@ export default function Home() {
   const handleChange = useCallback((updates: Partial<CardData>) => {
     setData((prev) => ({ ...prev, ...updates }))
   }, [])
+
+  // Auto re-crop photo when user switches platform / aspect ratio
+  useEffect(() => {
+    if (!data.originalPhoto || !data.aspectRatio) return
+    cropDataUrlToRatio(data.originalPhoto, data.aspectRatio).then((photo) => {
+      setData((prev) => ({ ...prev, photo }))
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.aspectRatio])
 
   const dismissToast = useCallback(() => setToast(null), [])
 
