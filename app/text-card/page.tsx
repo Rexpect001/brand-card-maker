@@ -149,6 +149,9 @@ export default function TextCardPage() {
             <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: 12, color: '#C9A84C', padding: '6px 12px', borderRadius: 6, letterSpacing: '0.06em', textTransform: 'uppercase', backgroundColor: 'rgba(201,168,76,0.08)' }}>
               Text Cards
             </span>
+            <Link href="/personal-letter" style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: 12, color: '#444', textDecoration: 'none', padding: '6px 12px', borderRadius: 6, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+              Personal Letter
+            </Link>
           </nav>
         </div>
         <a href="https://twitter.com/sir_rexpect" target="_blank" rel="noopener noreferrer"

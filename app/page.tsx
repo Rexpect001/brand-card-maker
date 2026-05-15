@@ -76,6 +76,13 @@ export default function Home() {
             }}>
               Text Cards
             </Link>
+            <Link href="/personal-letter" style={{
+              fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: 12,
+              color: '#444', textDecoration: 'none', padding: '6px 12px',
+              borderRadius: 6, letterSpacing: '0.06em', textTransform: 'uppercase',
+            }}>
+              Personal Letter
+            </Link>
           </nav>
 
           <span

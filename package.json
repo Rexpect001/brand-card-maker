@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@fontsource/bebas-neue": "^5.0.0",
+    "@fontsource/dancing-script": "^5.2.8",
     "@fontsource/dm-sans": "^5.0.0",
     "@fontsource/syne": "^5.0.0",
     "clsx": "^2.1.0",
