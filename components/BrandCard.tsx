@@ -9,6 +9,7 @@ import { TemplateD } from '@/components/templates/TemplateD'
 import { TemplateE } from '@/components/templates/TemplateE'
 import { TemplateF } from '@/components/templates/TemplateF'
 import { TemplateG } from '@/components/templates/TemplateG'
+import { TemplateH } from '@/components/templates/TemplateH'
 
 interface Props { data: CardData }
 
@@ -22,6 +23,7 @@ export const BrandCard = forwardRef<HTMLDivElement, Props>(({ data }, ref) => {
       {data.template === 'E' && <TemplateE data={data} />}
       {data.template === 'F' && <TemplateF data={data} />}
       {data.template === 'G' && <TemplateG data={data} />}
+      {data.template === 'H' && <TemplateH data={data} />}
     </div>
   )
 })

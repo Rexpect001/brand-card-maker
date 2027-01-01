@@ -1,6 +1,7 @@
 'use client'
 
 import { forwardRef } from 'react'
+import { STEEL } from '@/lib/steel'
 
 export interface TextCardData {
   text: string
@@ -11,6 +12,7 @@ export interface TextCardData {
   fontSize: 'sm' | 'md' | 'lg'
   currentPage: number   // 0-indexed
   totalPages: number
+  steel?: boolean       // adds the steel flap used on the letters
 }
 
 const FONT_SIZES = { sm: 16, md: 21, lg: 27 }
@@ -19,7 +21,7 @@ interface Props { data: TextCardData }
 
 export const TextCard = forwardRef<HTMLDivElement, Props>(({ data }, ref) => {
   const fs = FONT_SIZES[data.fontSize]
-  const muted = data.textColor === '#FFFFFF' ? 'rgba(255,255,255,0.38)' : 'rgba(0,0,0,0.32)'
+  const muted = data.steel ? 'rgba(11,27,69,0.72)' : data.textColor === '#FFFFFF' ? 'rgba(255,255,255,0.38)' : 'rgba(0,0,0,0.32)'
   const rule  = data.textColor === '#FFFFFF' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)'
   const showPager = data.totalPages > 1
 
@@ -30,7 +32,7 @@ export const TextCard = forwardRef<HTMLDivElement, Props>(({ data }, ref) => {
         width: 400,
         minHeight: 400,
         backgroundColor: data.background,
-        padding: '48px 40px 36px',
+        padding: data.steel ? '158px 40px 36px' : '48px 40px 36px',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -38,11 +40,18 @@ export const TextCard = forwardRef<HTMLDivElement, Props>(({ data }, ref) => {
         position: 'relative',
       }}
     >
+      {data.steel && (
+        <div style={{ position: 'absolute', left: 0, top: 0, width: 400, height: 122, overflow: 'hidden' }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={STEEL.flap} alt="" style={{ position: 'absolute', left: 0, bottom: 0, width: 400, height: 159, maxWidth: 'none' }} />
+        </div>
+      )}
+
       {/* Page indicator — top right, only when multi-page */}
       {showPager && (
         <div style={{
           position: 'absolute',
-          top: 18,
+          top: data.steel ? 134 : 18,
           right: 20,
           fontFamily: 'Syne, sans-serif',
           fontWeight: 700,

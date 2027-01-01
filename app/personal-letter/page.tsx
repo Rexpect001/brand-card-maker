@@ -1,86 +1,169 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, ReactNode, CSSProperties } from 'react'
 import Link from 'next/link'
 import { toPng } from 'html-to-image'
-import LetterCard, { LetterCardData } from '@/components/LetterCard'
+import {
+  OpeningSlide, LetterSlide, ReplySlide, SLIDE_W, SLIDE_H,
+  LETTER_METRICS, BODY_STYLE, SALUTATION_STYLE, SALUTATION_W,
+} from '@/components/LetterSlides'
 import { Toast } from '@/components/Toast'
-import { copyCardToClipboard } from '@/lib/exportCard'
+import { paginateLetter, LetterPage } from '@/lib/paginateLetter'
+import { extractSignature } from '@/lib/signature'
+import { STEEL } from '@/lib/steel'
 
 const CLOSINGS = ['Warmly', 'Sincerely', 'With Pride', 'Yours truly', 'In celebration']
+const SIGNATURE_KEY = 'letter-signature'
+const PREVIEW = 0.3
+const MAX_SLIDES = 20 // Instagram's limit for one post
 
-const labelStyle: React.CSSProperties = {
+const labelStyle: CSSProperties = {
   display: 'block', fontSize: 11, fontFamily: 'Syne, sans-serif', fontWeight: 700,
-  letterSpacing: '0.08em', textTransform: 'uppercase', color: '#666', marginBottom: 8,
+  letterSpacing: '0.08em', textTransform: 'uppercase', color: '#8a8a8a', marginBottom: 8,
 }
-
-const inputStyle: React.CSSProperties = {
+const inputStyle: CSSProperties = {
   width: '100%', backgroundColor: '#1a1a1a', border: '1px solid #2e2e2e',
   borderRadius: 8, padding: '10px 12px', color: '#f0f0f0',
-  fontFamily: 'DM Sans, sans-serif', fontSize: 14, outline: 'none',
-  boxSizing: 'border-box', transition: 'border-color 0.15s',
+  fontFamily: 'DM Sans, sans-serif', fontSize: 14, boxSizing: 'border-box',
+}
+const smallButton: CSSProperties = {
+  backgroundColor: 'transparent', border: '1px solid #2e2e2e', borderRadius: 6, color: '#aaa',
+  fontFamily: 'DM Sans, sans-serif', fontSize: 12, padding: '6px 10px', cursor: 'pointer',
+}
+const navLink: CSSProperties = {
+  fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: 12, color: '#444', textDecoration: 'none',
+  padding: '6px 12px', borderRadius: 6, letterSpacing: '0.06em', textTransform: 'uppercase',
 }
 
 function todayFormatted() {
   return new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
+function slug(name: string) {
+  return name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'letter'
+}
+
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
 export default function PersonalLetterPage() {
   const [recipientName, setRecipientName] = useState('')
-  const [body, setBody]       = useState('')
-  const [closing, setClosing] = useState('Warmly')
-  const [date, setDate]       = useState(todayFormatted)
-  const [toast, setToast]     = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
-  const cardRef = useRef<HTMLDivElement>(null)
+  const [opening, setOpening]     = useState('I made you a letter.')
+  const [body, setBody]           = useState('')
+  const [closing, setClosing]     = useState('Warmly')
+  const [date, setDate]           = useState('')
+  const [signAs, setSignAs]       = useState('Johnson')
+  const [signature, setSignature] = useState<string | null>(null)
+  const [reply, setReply]         = useState('Write back. Paper is fine.')
+  const [fontsReady, setFontsReady] = useState(false)
+  const [pages, setPages]   = useState<LetterPage[]>([{ paragraphs: [], signed: true }])
+  const [toast, setToast]   = useState<string | null>(null)
+  const [busy, setBusy]     = useState<string | null>(null)
+  const probeRef = useRef<HTMLDivElement>(null)
+  const slideRefs = useRef<Record<string, HTMLDivElement | null>>({})
 
-  const letterData: LetterCardData = { recipientName, body, closing, date }
+  useEffect(() => {
+    setDate(todayFormatted()) // set here, not at build time
+    try { setSignature(localStorage.getItem(SIGNATURE_KEY)) } catch { /* storage unavailable */ }
+    Promise.all([
+      document.fonts.load('400 33px "DM Sans"'), document.fonts.load('800 98px Syne'),
+      document.fonts.load('400 68px "Nothing You Could Do"'),
+    ]).catch(() => {}).then(() => setFontsReady(true))
+  }, [])
 
-  async function handleDownload() {
-    if (!cardRef.current) return
-    setLoading(true)
-    try {
-      await document.fonts.ready
-      const url = await toPng(cardRef.current, { pixelRatio: 3, cacheBust: true })
-      const a = document.createElement('a')
-      a.download = 'personal_letter.png'
-      a.href = url
-      a.click()
-      setToast('Letter downloaded')
-    } catch { setToast('Export failed — try again') }
-    finally { setLoading(false) }
+  const recipient = recipientName.trim()
+
+  // Split the letter with real text measurements.
+  useEffect(() => {
+    const probe = probeRef.current
+    if (!probe) return
+    const [text, name] = Array.from(probe.children) as HTMLElement[]
+    name.textContent = `${recipient || 'Name'},`
+    const cache = new Map<string, number>()
+    setPages(paginateLetter({
+      body: body || 'Your letter will appear here.',
+      measure: (t) => {
+        if (!cache.has(t)) { text.textContent = t; cache.set(t, text.offsetHeight) }
+        return cache.get(t)!
+      },
+      firstCapacity: LETTER_METRICS.firstCapacity - name.offsetHeight,
+      nextCapacity: LETTER_METRICS.nextCapacity,
+      gap: LETTER_METRICS.gap,
+      signOff: LETTER_METRICS.signOff,
+    }))
+  }, [body, recipient, fontsReady])
+
+  const slides = useMemo(() => {
+    const ref = (key: string) => (el: HTMLDivElement | null) => { slideRefs.current[key] = el }
+    const list: { key: string; label: string; node: ReactNode }[] = [
+      { key: 'opening', label: 'Opening', node: <OpeningSlide ref={ref('opening')} recipient={recipient || 'Name'} line={opening.trim()} fontsReady={fontsReady} /> },
+    ]
+    pages.forEach((page, i) => {
+      const key = pages.length > 1 ? `letter-${i + 1}` : 'letter'
+      list.push({
+        key, label: pages.length > 1 ? `Letter, page ${i + 1}` : 'Letter',
+        node: <LetterSlide ref={ref(key)} page={page} index={i} total={pages.length} recipient={recipient} date={date} closing={closing} signAs={signAs} signature={signature} />,
+      })
+    })
+    list.push({ key: 'reply', label: 'Closing', node: <ReplySlide ref={ref('reply')} line={reply.trim()} fontsReady={fontsReady} /> })
+    return list
+  }, [recipient, opening, pages, date, closing, signAs, signature, reply, fontsReady])
+
+  async function render(key: string) {
+    const el = slideRefs.current[key]
+    if (!el) throw new Error(`Missing slide ${key}`)
+    await document.fonts.ready
+    return toPng(el, { pixelRatio: 2, width: SLIDE_W, height: SLIDE_H })
   }
 
-  async function handleCopy() {
-    if (!cardRef.current) return
+  async function download(indexes: number[]) {
+    setBusy('download')
     try {
-      await copyCardToClipboard(cardRef.current)
-      setToast('Image copied to clipboard')
-    } catch {
-      try { await handleDownload(); setToast('Clipboard denied — downloaded instead') }
-      catch { setToast('Export failed — try again') }
-    }
+      for (const i of indexes) {
+        const a = document.createElement('a')
+        a.href = await render(slides[i].key)
+        a.download = `${slug(recipient)}-${String(i + 1).padStart(2, '0')}-${slides[i].key}.png`
+        a.click()
+        await pause(200) // browsers drop downloads that start too close together
+      }
+      setToast(indexes.length > 1 ? `${indexes.length} slides downloaded` : 'Slide downloaded')
+    } catch (e) { console.error(e); setToast('Export failed. Please try again.') }
+    finally { setBusy(null) }
+  }
+
+  async function copy(i: number) {
+    setBusy('copy')
+    try {
+      const blob = render(slides[i].key).then((url) => fetch(url)).then((r) => r.blob())
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+      setToast('Slide copied')
+    } catch (e) { console.error(e); setToast('Copy was blocked. Use Download instead.') }
+    finally { setBusy(null) }
+  }
+
+  async function handleSignature(file: File | undefined) {
+    if (!file) return
+    try {
+      const png = await extractSignature(file, STEEL.ink)
+      setSignature(png)
+      try { localStorage.setItem(SIGNATURE_KEY, png); setToast('Signature saved in this browser') }
+      catch { setToast('Signature added, but this browser could not save it') }
+    } catch { setToast('No signature found. Use dark ink on plain, light paper.') }
+  }
+
+  function clearSignature() {
+    setSignature(null)
+    try { localStorage.removeItem(SIGNATURE_KEY) } catch { /* storage unavailable */ }
   }
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#0d0d0d', display: 'flex', flexDirection: 'column' }}>
-
-      {/* Header */}
-      <header style={{ borderBottom: '1px solid #1e1e1e', padding: '16px 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
-          <span style={{ fontFamily: '"Bebas Neue", cursive', fontSize: 20, letterSpacing: '0.06em', color: '#C9A84C' }}>
-            Brand Card Maker
-          </span>
-          <nav style={{ display: 'flex', gap: 4 }}>
-            <Link href="/" style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: 12, color: '#444', textDecoration: 'none', padding: '6px 12px', borderRadius: 6, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-              Brand Cards
-            </Link>
-            <Link href="/text-card" style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: 12, color: '#444', textDecoration: 'none', padding: '6px 12px', borderRadius: 6, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-              Text Cards
-            </Link>
-            <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: 12, color: '#C9A84C', padding: '6px 12px', borderRadius: 6, letterSpacing: '0.06em', textTransform: 'uppercase', backgroundColor: 'rgba(201,168,76,0.08)' }}>
-              Personal Letter
-            </span>
+      <header style={{ borderBottom: '1px solid #1e1e1e', padding: '16px 32px', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 24 }}>
+          <span style={{ fontFamily: '"Bebas Neue", cursive', fontSize: 20, letterSpacing: '0.06em', color: '#C9A84C' }}>Brand Card Maker</span>
+          <nav style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+            <Link href="/" style={navLink}>Brand Cards</Link>
+            <Link href="/text-card" style={navLink}>Text Cards</Link>
+            <span style={{ ...navLink, color: '#C9A84C', backgroundColor: 'rgba(201,168,76,0.08)' }}>Personal Letter</span>
           </nav>
         </div>
         <a href="https://twitter.com/sir_rexpect" target="_blank" rel="noopener noreferrer"
@@ -89,105 +172,102 @@ export default function PersonalLetterPage() {
         </a>
       </header>
 
-      {/* Main */}
-      <main style={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: 40, padding: '40px 32px', alignItems: 'flex-start', justifyContent: 'center', maxWidth: 1200, margin: '0 auto', width: '100%' }}>
+      <main style={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: 40, padding: '40px 18px', alignItems: 'flex-start', justifyContent: 'center', maxWidth: 1480, margin: '0 auto', width: '100%' }}>
 
-        {/* Left: preview */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
-          <span style={{ alignSelf: 'flex-start', fontSize: 11, fontFamily: 'Syne, sans-serif', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#444' }}>
-            Preview
-          </span>
-          <div style={{ borderRadius: 4, overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.7)' }}>
-            <LetterCard ref={cardRef} data={letterData} />
+        {/* Slides */}
+        <section style={{ flex: '1 1 324px', minWidth: 0 }}>
+          <div style={labelStyle}>{slides.length} slides, in posting order</div>
+          {slides.length > MAX_SLIDES && (
+            <p role="alert" style={{ fontSize: 14, color: '#FFB4A2', margin: '0 0 12px' }}>
+              Instagram takes up to {MAX_SLIDES} slides in one post. Shorten the letter or send it in two parts.
+            </p>
+          )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24 }}>
+            {slides.map((s, i) => (
+              <figure key={s.key} style={{ margin: 0, width: SLIDE_W * PREVIEW }}>
+                <div style={{ width: SLIDE_W * PREVIEW, height: SLIDE_H * PREVIEW, overflow: 'hidden' }}>
+                  <div style={{ width: SLIDE_W, height: SLIDE_H, transform: `scale(${PREVIEW})`, transformOrigin: '0 0' }}>{s.node}</div>
+                </div>
+                <figcaption style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, fontSize: 13, color: '#aaa' }}>
+                  <span style={{ flex: 1 }}>{i + 1}. {s.label}</span>
+                  <button style={smallButton} disabled={!!busy} onClick={() => copy(i)} aria-label={`Copy slide ${i + 1}`}>Copy</button>
+                  <button style={smallButton} disabled={!!busy} onClick={() => download([i])} aria-label={`Download slide ${i + 1}`}>Download</button>
+                </figcaption>
+              </figure>
+            ))}
           </div>
-          <p style={{ fontFamily: 'DM Sans, sans-serif', fontSize: 11, color: '#333', margin: 0 }}>
-            3× resolution on export
-          </p>
-        </div>
+        </section>
 
-        {/* Right: editor */}
-        <div style={{ width: 360, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 22 }}>
-          <div style={{ fontSize: 11, fontFamily: 'Syne, sans-serif', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#444' }}>
-            Compose Letter
-          </div>
-
-          {/* Recipient */}
+        {/* Editor */}
+        <section style={{ flex: '0 1 360px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 22 }}>
+          <Field id="to" label="To">
+            <input id="to" style={inputStyle} value={recipientName} onChange={(e) => setRecipientName(e.target.value)} placeholder="Recipient name" />
+          </Field>
+          <Field id="opening" label="Opening line, after their name">
+            <input id="opening" style={inputStyle} value={opening} onChange={(e) => setOpening(e.target.value)} />
+          </Field>
+          <Field id="body" label="Letter">
+            <textarea id="body" style={{ ...inputStyle, resize: 'vertical', minHeight: 260, lineHeight: 1.7 }} value={body}
+              onChange={(e) => setBody(e.target.value)} placeholder="Write or paste your letter. Leave an empty line between paragraphs." />
+          </Field>
           <div>
-            <label style={labelStyle}>To</label>
-            <input style={inputStyle} value={recipientName}
-              onChange={(e) => setRecipientName(e.target.value)}
-              placeholder="Recipient name"
-              onFocus={(e) => (e.target.style.borderColor = '#C9A84C')}
-              onBlur={(e) => (e.target.style.borderColor = '#2e2e2e')}
-            />
-          </div>
-
-          {/* Letter body */}
-          <div>
-            <label style={labelStyle}>Letter</label>
-            <textarea
-              style={{ ...inputStyle, resize: 'vertical', minHeight: 220, lineHeight: 1.7 }}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              placeholder="Write your letter here…"
-              onFocus={(e) => (e.target.style.borderColor = '#C9A84C')}
-              onBlur={(e) => (e.target.style.borderColor = '#2e2e2e')}
-            />
-          </div>
-
-          {/* Closing */}
-          <div>
-            <label style={labelStyle}>Closing</label>
+            <div style={labelStyle}>Closing</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {CLOSINGS.map((c) => {
                 const active = closing === c
                 return (
-                  <button key={c} onClick={() => setClosing(c)} style={{
-                    padding: '7px 14px', borderRadius: 20,
-                    border: active ? '2px solid #C9A84C' : '2px solid #222',
-                    backgroundColor: active ? 'rgba(201,168,76,0.08)' : '#141414',
-                    color: active ? '#C9A84C' : '#666',
-                    fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: 11,
-                    cursor: 'pointer', transition: 'all 0.15s', letterSpacing: '0.04em',
-                  }}>
-                    {c}
-                  </button>
+                  <button key={c} onClick={() => setClosing(c)} aria-pressed={active} style={{
+                    padding: '7px 14px', borderRadius: 20, border: `2px solid ${active ? '#C9A84C' : '#222'}`,
+                    backgroundColor: active ? 'rgba(201,168,76,0.08)' : '#141414', color: active ? '#C9A84C' : '#8a8a8a',
+                    fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: 11, cursor: 'pointer',
+                  }}>{c}</button>
                 )
               })}
             </div>
           </div>
-
-          {/* Date */}
-          <div>
-            <label style={labelStyle}>Date</label>
-            <input style={inputStyle} value={date}
-              onChange={(e) => setDate(e.target.value)}
-              onFocus={(e) => (e.target.style.borderColor = '#C9A84C')}
-              onBlur={(e) => (e.target.style.borderColor = '#2e2e2e')}
-            />
-          </div>
-
-          <div style={{ height: 1, backgroundColor: '#1a1a1a' }} />
-
-          {/* Export */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <button onClick={handleDownload} disabled={loading}
-              style={{ backgroundColor: '#C9A84C', color: '#0A0A0A', border: 'none', borderRadius: 8, padding: '12px 20px', fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: 13, letterSpacing: '0.04em', textTransform: 'uppercase', cursor: loading ? 'wait' : 'pointer', opacity: loading ? 0.7 : 1, width: '100%' }}>
-              {loading ? 'Exporting…' : '↓ Download PNG (3×)'}
-            </button>
-            <button onClick={handleCopy}
-              style={{ backgroundColor: 'transparent', color: '#E1306C', border: '1px solid #E1306C', borderRadius: 8, padding: '10px 14px', fontFamily: 'DM Sans, sans-serif', fontWeight: 600, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-              <InstagramIcon /> Copy for IG
-            </button>
-          </div>
-        </div>
+          <Field id="sign" label="Signature">
+            {signature ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ flex: 1, backgroundColor: STEEL.paper, borderRadius: 8, padding: 10 }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={signature} alt="Your signature" style={{ display: 'block', maxHeight: 48, maxWidth: '100%' }} />
+                </div>
+                <button style={smallButton} onClick={clearSignature}>Remove</button>
+              </div>
+            ) : (
+              <input id="sign" style={inputStyle} value={signAs} onChange={(e) => setSignAs(e.target.value)} />
+            )}
+            <label style={{ display: 'block', fontSize: 13, color: '#aaa', marginTop: 10 }}>
+              {signature ? 'Replace it with another photo' : 'Or use a photo of your real signature, dark ink on plain paper'}
+              <input id="signature-file" type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'block', marginTop: 6, maxWidth: '100%', fontSize: 13 }}
+                onChange={(e) => { handleSignature(e.target.files?.[0]); e.target.value = '' }} />
+            </label>
+          </Field>
+          <Field id="date" label="Date">
+            <input id="date" style={inputStyle} value={date} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          <Field id="reply" label="Last slide">
+            <input id="reply" style={inputStyle} value={reply} onChange={(e) => setReply(e.target.value)} />
+          </Field>
+          <button id="download-all" onClick={() => download(slides.map((_, i) => i))} disabled={!!busy || !recipient || !body.trim()}
+            style={{ backgroundColor: '#C9A84C', color: '#0A0A0A', border: 'none', borderRadius: 8, padding: '14px 20px', fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: 14, cursor: busy ? 'wait' : 'pointer', opacity: busy || !recipient || !body.trim() ? 0.5 : 1 }}>
+            {busy === 'download' ? 'Exporting…' : `Download all ${slides.length} slides`}
+          </button>
+          {(!recipient || !body.trim()) && <p style={{ margin: '-10px 0 0', fontSize: 13, color: '#aaa' }}>Add a name and a letter to download.</p>}
+        </section>
       </main>
+
+      {/* Hidden copies of the text styles, used only for measuring */}
+      <div ref={probeRef} aria-hidden style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0, overflow: 'hidden', visibility: 'hidden' }}>
+        <div style={{ ...BODY_STYLE, width: LETTER_METRICS.width }} />
+        <div style={{ ...SALUTATION_STYLE, width: SALUTATION_W }} />
+      </div>
 
       {toast && <Toast message={toast} onDismiss={() => setToast(null)} />}
     </div>
   )
 }
 
-function InstagramIcon() {
-  return <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" /></svg>
+function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+  return <div><label htmlFor={id} style={labelStyle}>{label}</label>{children}</div>
 }
