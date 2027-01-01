@@ -4,6 +4,7 @@ import { useRef, useState, useCallback } from 'react'
 import Link from 'next/link'
 import { toPng } from 'html-to-image'
 import { TextCard, TextCardData } from '@/components/TextCard'
+import { STEEL } from '@/lib/steel'
 import { Toast } from '@/components/Toast'
 import { downloadCardPng, copyCardToClipboard, openTweetIntent } from '@/lib/exportCard'
 
@@ -15,6 +16,7 @@ const BACKGROUNDS: { label: string; bg: string; text: string }[] = [
   { label: 'Pearl',  bg: '#F8F8F8', text: '#0A0A0A' },
   { label: 'Navy',   bg: '#0F172A', text: '#FFFFFF' },
   { label: 'Stone',  bg: '#292524', text: '#FFFFFF' },
+  { label: 'Steel',  bg: STEEL.paper, text: STEEL.ink },
 ]
 
 const labelStyle: React.CSSProperties = {
@@ -56,6 +58,7 @@ export default function TextCardPage() {
     fontSize,
     currentPage,
     totalPages: pages.length,
+    steel: background === STEEL.paper,
   }
 
   /* ── Page management ────────────────────────────────────────── */
@@ -87,7 +90,7 @@ export default function TextCardPage() {
     if (!cardRef.current) return
     setLoading('download')
     try {
-      await downloadCardPng(cardRef.current)
+      await downloadCardPng(cardRef.current, 'text_card.png')
       setToast('Page downloaded')
     } catch { setToast('Export failed — try again') }
     finally { setLoading(null) }
@@ -122,7 +125,7 @@ export default function TextCardPage() {
       await copyCardToClipboard(cardRef.current)
       setToast('Image copied to clipboard')
     } catch {
-      try { await downloadCardPng(cardRef.current) ; setToast('Clipboard denied — downloaded instead') }
+      try { await downloadCardPng(cardRef.current, 'text_card.png') ; setToast('Clipboard denied — downloaded instead') }
       catch { setToast('Export failed — try again') }
     }
     finally { setLoading(null) }

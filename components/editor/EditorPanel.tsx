@@ -45,6 +45,7 @@ const TEMPLATES: { id: Template; label: string; desc: string }[] = [
   { id: 'E', label: 'Luxury',  desc: 'Dark gold'    },
   { id: 'F', label: 'Block',   desc: 'Color pop'    },
   { id: 'G', label: 'Poster',  desc: 'Gradient'     },
+  { id: 'H', label: 'Steel',   desc: 'Like letters' },
 ]
 
 const THEMES = Object.entries(THEME_COLORS) as [Theme, string][]
@@ -104,7 +105,8 @@ export function EditorPanel({ data, onChange, cardRef, onToast }: Props) {
             return (
               <button
                 key={id}
-                onClick={() => onChange({ template: id })}
+                // Steel starts on the cobalt used in the letters; any theme still works after that
+                onClick={() => onChange(id === 'H' ? { template: id, theme: 'cobalt' } : { template: id })}
                 style={{
                   padding: '10px 6px',
                   borderRadius: 8,

@@ -7,7 +7,7 @@ async function waitForFonts(): Promise<void> {
   await new Promise((r) => setTimeout(r, 100))
 }
 
-export async function downloadCardPng(element: HTMLElement): Promise<void> {
+export async function downloadCardPng(element: HTMLElement, filename = 'brand_card.png'): Promise<void> {
   await waitForFonts()
   const dataUrl = await toPng(element, {
     pixelRatio: 3,
@@ -15,7 +15,7 @@ export async function downloadCardPng(element: HTMLElement): Promise<void> {
     skipFonts: false,
   })
   const link = document.createElement('a')
-  link.download = 'brand_card.png'
+  link.download = filename
   link.href = dataUrl
   link.click()
 }

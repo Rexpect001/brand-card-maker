@@ -1,4 +1,4 @@
-export type Template = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G'
+export type Template = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H'
 export type Theme = 'gold' | 'cobalt' | 'crimson' | 'emerald' | 'electric' | 'arctic' | 'onyx'
 export type AspectRatio = '4:5' | '1:1' | '16:9' | '9:16' | '1.91:1'
 
